@@ -1,0 +1,46 @@
+# Variables y secretos
+.env
+.env.local
+*.key
+*.pem
+*.crt
+
+# Logs
+*.log
+logs/
+**/logs/
+
+# Backups
+backups/
+*.tar.gz
+*.tgz
+*.sql.gz
+
+# Imágenes de discos virtuales
+*.vdi
+*.vmdk
+*.vbox*
+
+# Python (web-dashboard)
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editores
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Docker
+.docker/
+
+# Datos de servicios (no se versionan)
+data/
+srv/

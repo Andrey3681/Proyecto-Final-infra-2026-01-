@@ -1,0 +1,45 @@
+# /etc/ssh/sshd_config — Configuración endurecida del host ITAC
+# Aplicada por scripts/setup-host.sh
+
+Port 2222
+AddressFamily inet
+ListenAddress 0.0.0.0
+
+# Claves del host
+HostKey /etc/ssh/ssh_host_ed25519_key
+HostKey /etc/ssh/ssh_host_rsa_key
+
+# Auth
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+PermitEmptyPasswords no
+ChallengeResponseAuthentication no
+UsePAM yes
+AllowUsers itacadmin
+
+# Sesión
+LoginGraceTime 30
+MaxAuthTries 3
+MaxSessions 10
+ClientAliveInterval 300
+ClientAliveCountMax 2
+
+# Subsystems
+Subsystem sftp /usr/lib/openssh/sftp-server
+
+# Misceláneo
+PrintMotd no
+PrintLastLog yes
+TCPKeepAlive yes
+X11Forwarding no
+AllowTcpForwarding yes
+PermitTunnel no
+Compression no
+
+# Logging
+SyslogFacility AUTH
+LogLevel VERBOSE
+
+# Banner
+Banner /etc/issue.net

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block heading %}Logs del sistema{% endblock %}
+
+{% block content %}
+<p>
+    Archivo: <code>{{ log_path }}</code>
+    {% if not exists %} <span class="badge-pill badge-warn">aún no existe</span>{% endif %}
+</p>
+<p class="muted">
+    Estos logs vienen del cron <code>monitor.sh</code> que captura disco, memoria,
+    contenedores y procesos cada 5 minutos. Para journalctl completo conéctate por
+    SSH al host (<code>ssh -p 2222 itacadmin@192.168.56.20</code>) y usa
+    <code>journalctl -u docker</code>.
+</p>
+<pre class="logbox">{% for line in lines %}{{ line }}{% endfor %}</pre>
+{% endblock %}

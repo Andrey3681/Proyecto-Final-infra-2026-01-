@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ dashboard_title }}{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/itac.css') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo-itac.svg') }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <aside class="sidebar">
+        <a class="brand" href="{{ url_for('overview.index') }}">
+            <img src="{{ url_for('static', filename='img/logo-itac.svg') }}" alt="ITAC" class="brand-logo">
+            <div>
+                <div class="brand-name">ITAC</div>
+                <div class="brand-sub">Infraestructura TI</div>
+            </div>
+        </a>
+        <nav class="nav">
+            <a href="{{ url_for('overview.index') }}"        class="nav-item {% if request.endpoint == 'overview.index' %}active{% endif %}">
+                <span class="ico">●</span> Resumen
+            </a>
+            <a href="{{ url_for('services.list_services') }}" class="nav-item {% if request.endpoint and request.endpoint.startswith('services') %}active{% endif %}">
+                <span class="ico">▣</span> Servicios
+            </a>
+            <a href="{{ url_for('metrics.index') }}"          class="nav-item {% if request.endpoint == 'metrics.index' %}active{% endif %}">
+                <span class="ico">▦</span> Métricas
+            </a>
+            <a href="{{ url_for('grafana.index') }}"          class="nav-item {% if request.endpoint == 'grafana.index' %}active{% endif %}">
+                <span class="ico">◈</span> Grafana
+            </a>
+            <a href="{{ url_for('logs.index') }}"             class="nav-item {% if request.endpoint == 'logs.index' %}active{% endif %}">
+                <span class="ico">≡</span> Logs
+            </a>
+            <a href="{{ url_for('backups.index') }}"          class="nav-item {% if request.endpoint == 'backups.index' %}active{% endif %}">
+                <span class="ico">⤓</span> Backups
+            </a>
+        </nav>
+        <div class="sidebar-footer">
+            <small>v1.0 · Proyecto Final 2026-01</small>
+        </div>
+    </aside>
+
+    <main class="main">
+        <header class="topbar">
+            <h1>{% block heading %}{{ dashboard_title }}{% endblock %}</h1>
+            <div class="topbar-meta">
+                <span id="clock"></span>
+            </div>
+        </header>
+        <section class="content">
+            {% block content %}{% endblock %}
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/chartjs-adapter-date-fns.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

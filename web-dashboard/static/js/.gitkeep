@@ -1,0 +1,2 @@
+# Los archivos chart.umd.min.js y chartjs-adapter-date-fns.bundle.min.js
+# se descargan durante el build de Docker (ver Dockerfile).

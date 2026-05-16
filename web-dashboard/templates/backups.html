@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block heading %}Backups{% endblock %}
+
+{% block content %}
+<p class="muted">Directorio: <code>{{ backup_dir }}</code></p>
+
+{% if message %}
+<div class="alert {% if message_ok %}alert-ok{% else %}alert-warn{% endif %}">
+    {{ message }}
+</div>
+{% endif %}
+
+<form action="{{ url_for('backups.run_backup') }}" method="post" style="margin-bottom: 1.5rem;">
+    <button type="submit" class="btn">Ejecutar backup manual</button>
+    <small class="muted">
+        Por seguridad, el dashboard sólo muestra los pasos. Ejecuta desde la VM:
+        <code>sudo make backup</code> o <code>sudo bash /opt/itac/scripts/backup.sh</code>.
+    </small>
+</form>
+
+<h2 class="section-title">Base de datos</h2>
+<div class="table-wrap">
+<table class="table">
+    <thead><tr><th>Archivo</th><th>Tamaño</th><th>Fecha</th></tr></thead>
+    <tbody>
+    {% for f in sections.db %}
+        <tr>
+            <td><code>{{ f.name }}</code></td>
+            <td>{{ f.size_human }}</td>
+            <td>{{ f.mtime }}</td>
+        </tr>
+    {% else %}
+        <tr><td colspan="3">No hay backups de DB todavía.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<h2 class="section-title">Archivos Samba</h2>
+<div class="table-wrap">
+<table class="table">
+    <thead><tr><th>Archivo</th><th>Tamaño</th><th>Fecha</th></tr></thead>
+    <tbody>
+    {% for f in sections.files %}
+        <tr>
+            <td><code>{{ f.name }}</code></td>
+            <td>{{ f.size_human }}</td>
+            <td>{{ f.mtime }}</td>
+        </tr>
+    {% else %}
+        <tr><td colspan="3">No hay backups de archivos todavía.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}

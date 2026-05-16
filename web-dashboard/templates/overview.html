@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block heading %}Resumen general{% endblock %}
+
+{% block content %}
+<div class="kpi-grid">
+    <div class="kpi">
+        <div class="kpi-value">{{ kpi_total }}</div>
+        <div class="kpi-label">Servicios</div>
+    </div>
+    <div class="kpi kpi-ok">
+        <div class="kpi-value">{{ kpi_healthy }}</div>
+        <div class="kpi-label">Saludables</div>
+    </div>
+    <div class="kpi kpi-warn">
+        <div class="kpi-value">{{ kpi_warning }}</div>
+        <div class="kpi-label">Advertencia</div>
+    </div>
+    <div class="kpi kpi-err">
+        <div class="kpi-value">{{ kpi_error }}</div>
+        <div class="kpi-label">Caídos</div>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi kpi-info">
+        <div class="kpi-value">{{ kpis.cpu }}</div>
+        <div class="kpi-label">CPU host</div>
+    </div>
+    <div class="kpi kpi-info">
+        <div class="kpi-value">{{ kpis.ram }}</div>
+        <div class="kpi-label">RAM host</div>
+    </div>
+    <div class="kpi kpi-info">
+        <div class="kpi-value">{{ kpis.disk }}</div>
+        <div class="kpi-label">Disco /srv/itac/data</div>
+    </div>
+    <div class="kpi kpi-info">
+        <div class="kpi-value">{{ kpis.uptime }}</div>
+        <div class="kpi-label">Uptime</div>
+    </div>
+</div>
+
+<h2 class="section-title">Estado de los servicios</h2>
+<div class="cards-grid">
+    {% for c in cards %}
+    <div class="card status-{{ c.estado }}">
+        <div class="card-header">
+            <span class="badge"></span>
+            <h3>{{ c.name }}</h3>
+        </div>
+        <div class="card-body">
+            <p><strong>IP:</strong> {{ c.ip }}</p>
+            <p><strong>Detalle:</strong> {{ c.detalle }}</p>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

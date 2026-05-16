@@ -1,0 +1,26 @@
+# Configuración Fail2ban para ITAC. Se copia a /etc/fail2ban/jail.local
+
+[DEFAULT]
+ignoreip = 127.0.0.1/8 ::1 192.168.56.0/24
+bantime  = 1h
+findtime = 10m
+maxretry = 5
+backend  = systemd
+banaction = ufw
+
+# SSH del host
+[sshd]
+enabled = true
+port    = 2222
+filter  = sshd
+logpath = %(sshd_log)s
+maxretry = 4
+
+# Acceso al dashboard / nginx (intentos repetidos a /admin, /wp-login, etc.)
+[nginx-bad-request]
+enabled = true
+port    = http,https
+filter  = nginx-bad-request
+logpath = /var/log/nginx/access.log
+maxretry = 10
+findtime = 5m

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block heading %}Servicios (contenedores Docker){% endblock %}
+
+{% block content %}
+{% if not docker_available %}
+    <div class="alert alert-warn">
+        El cliente Docker no está disponible en este contenedor. Verifica que el
+        socket está montado en <code>/var/run/docker.sock</code>.
+    </div>
+{% endif %}
+
+<div class="table-wrap">
+<table class="table">
+    <thead>
+        <tr>
+            <th>Nombre</th>
+            <th>Imagen</th>
+            <th>Estado</th>
+            <th>Health</th>
+            <th>IP ITACNET</th>
+            <th>Puertos</th>
+            <th>Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for c in containers %}
+        <tr>
+            <td><strong>{{ c.name }}</strong></td>
+            <td><code>{{ c.image }}</code></td>
+            <td>
+                <span class="badge-pill badge-{{ 'ok' if c.status == 'running' else 'err' }}">
+                    {{ c.status }}
+                </span>
+            </td>
+            <td>
+                <span class="badge-pill badge-{{ 'ok' if c.health == 'healthy' else ('warn' if c.health in ('starting','n/a') else 'err') }}">
+                    {{ c.health }}
+                </span>
+            </td>
+            <td>{{ c.ip or '—' }}</td>
+            <td>
+                {% for p in c.ports %}<div><code>{{ p }}</code></div>{% endfor %}
+            </td>
+            <td>
+                <a class="btn-sm" href="{{ url_for('services.container_logs', name=c.name) }}">logs</a>
+            </td>
+        </tr>
+    {% else %}
+        <tr><td colspan="7">No se encontraron contenedores.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}

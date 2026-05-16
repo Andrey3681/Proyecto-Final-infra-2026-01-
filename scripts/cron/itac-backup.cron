@@ -1,0 +1,7 @@
+# Backup diario de ITAC a las 02:00.
+# Instalar en: /etc/cron.d/itac-backup
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+MAILTO=root
+
+0 2 * * *  root  /opt/itac/scripts/backup.sh >> /srv/itac/logs/backup.cron.log 2>&1

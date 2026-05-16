@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block heading %}Logs de {{ name }}{% endblock %}
+
+{% block content %}
+<p><a class="btn-sm" href="{{ url_for('services.list_services') }}">← Volver a servicios</a></p>
+<pre class="logbox">{{ logs }}</pre>
+{% endblock %}

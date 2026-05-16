@@ -1,0 +1,38 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    monitor: itac-prometheus
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: node
+    static_configs:
+      - targets: ['node-exporter:9100']
+        labels:
+          instance: itac-host
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ['cadvisor:8080']
+
+  - job_name: postgres
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+
+  # Health del propio dashboard (best-effort)
+  - job_name: web-dashboard
+    metrics_path: /api/health
+    static_configs:
+      - targets: ['web-dashboard:5000']
+
+  # Grafana expone /metrics nativo
+  - job_name: grafana
+    static_configs:
+      - targets: ['grafana:3000']

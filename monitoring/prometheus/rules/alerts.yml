@@ -1,0 +1,47 @@
+groups:
+  - name: itac-base
+    interval: 30s
+    rules:
+      - alert: ServicioCaido
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Servicio {{ $labels.job }} caído"
+          description: "El target {{ $labels.instance }} del job {{ $labels.job }} no responde hace 1 minuto."
+
+      - alert: CpuAlto
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU > 90% sostenida"
+          description: "{{ $labels.instance }} reporta uso de CPU > 90% durante 5 minutos."
+
+      - alert: MemoriaAlta
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memoria > 90% sostenida"
+          description: "{{ $labels.instance }} reporta uso de RAM > 90% durante 5 minutos."
+
+      - alert: DiscoLleno
+        expr: 100 - (node_filesystem_avail_bytes{mountpoint="/srv/itac/data"} / node_filesystem_size_bytes{mountpoint="/srv/itac/data"} * 100) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disco /srv/itac/data > 85%"
+          description: "Se está agotando el espacio en el volumen lv_data."
+
+      - alert: PostgresExporterDown
+        expr: up{job="postgres"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "postgres_exporter no responde"

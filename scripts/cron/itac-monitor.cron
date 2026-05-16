@@ -1,0 +1,7 @@
+# Snapshot de monitoreo cada 5 minutos.
+# Instalar en: /etc/cron.d/itac-monitor
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+MAILTO=
+
+*/5 * * * *  root  /opt/itac/scripts/monitor.sh >/dev/null 2>&1

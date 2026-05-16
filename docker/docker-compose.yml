@@ -1,0 +1,302 @@
+# Stack Docker ITAC — toda la infraestructura en una sola red bridge ITACNET.
+# Despliegue: sudo bash scripts/deploy.sh
+# Variables: .env en la raíz del repo.
+
+name: itac
+
+networks:
+  ITACNET:
+    name: ITACNET
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+          gateway: 172.20.0.1
+
+x-restart: &restart_policy
+  restart: unless-stopped
+
+x-security: &security_opts
+  security_opt:
+    - no-new-privileges:true
+
+services:
+
+  # =======================================================
+  # Reverse proxy: punto único de entrada HTTP a la VM
+  # =======================================================
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: itac-nginx
+    <<: [*restart_policy, *security_opts]
+    depends_on:
+      web-dashboard:
+        condition: service_started
+      grafana:
+        condition: service_started
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/sites:/etc/nginx/conf.d:ro
+      - /srv/itac/logs/nginx:/var/log/nginx
+    ports:
+      - "80:80"
+    networks:
+      ITACNET:
+        ipv4_address: 172.20.0.10
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # =======================================================
+  # Aplicación de gestión (Flask + Chart.js)
+  # =======================================================
+  web-dashboard:
+    build:
+      context: ../web-dashboard
+      dockerfile: Dockerfile
+    image: itac/web-dashboard:latest
+    container_name: itac-dashboard
+    <<: [*restart_policy, *security_opts]
+    # Override del USER del Dockerfile: necesita acceso a docker.sock (root:docker en el host).
+    # Es una lectura read-only; sin docker.sock no se puede listar contenedores.
+    user: "0:0"
+    environment:
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-http://prometheus:9090}
+      GRAFANA_URL: ${GRAFANA_URL:-http://grafana:3000}
+      DASHBOARD_SECRET_KEY: ${DASHBOARD_SECRET_KEY:-changeme}
+      ITAC_LOG_FILE: /var/log/itac/monitor.log
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /srv/itac/logs:/var/log/itac:ro
+      - /srv/itac/backups:/var/backups/itac:ro
+    networks:
+      ITACNET:
+        ipv4_address: 172.20.0.11
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # =======================================================
+  # Base de datos
+  # =======================================================
+  postgres:
+    image: postgres:15-alpine
+    container_name: itac-postgres
+    <<: [*restart_policy, *security_opts]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-itac}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: ${POSTGRES_DB:-itac_db}
+      POSTGRES_EXPORTER_USER: ${POSTGRES_EXPORTER_USER:-exporter}
+      POSTGRES_EXPORTER_PASSWORD: ${POSTGRES_EXPORTER_PASSWORD:-changeme}
+    volumes:
+      - /srv/itac/data/postgres:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./postgres/02-exporter-user.sh:/docker-entrypoint-initdb.d/02-exporter-user.sh:ro
+    ports:
+      - "5432:5432"  # UFW limita el acceso real a 192.168.56.0/24
+    networks:
+      ITACNET:
+        ipv4_address: 172.20.0.20
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-itac}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # =======================================================
+  # Acceso remoto SSH (contenedor de demostración)
+  # =======================================================
+  ssh-server:
+    image: lscr.io/linuxserver/openssh-server:latest
+    container_name: itac-ssh
+    <<: [*restart_policy, *security_opts]
+    environment:
+      PUID: ${SSH_USER_ID:-1001}
+      PGID: ${SSH_GROUP_ID:-1001}
+      TZ: ${ITAC_TIMEZONE:-America/Bogota}
+      PASSWORD_ACCESS: "true"
+      USER_NAME: ${SSH_USER:-itac}
+      USER_PASSWORD: ${SSH_PASSWORD:-changeme}
+      SUDO_ACCESS: "false"
+      PUBLIC_KEY: ${SSH_PUBLIC_KEY:-}
+    volumes:
+      - /srv/itac/data/shares:/shares
+    ports:
+      - "2223:2222"
+    networks:
+      ITACNET:
+        ipv4_address: 172.20.0.30
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 2222 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # =======================================================
+  # NTP — sirve la hora a la red 192.168.56.0/24
+  # =======================================================
+  ntp:
+    image: cturra/ntp:latest
+    container_name: itac-ntp
+    <<: *restart_policy
+    environment:
+      NTP_SERVERS: pool.ntp.org
+      TZ: ${ITAC_TIMEZONE:-America/Bogota}
+    ports:
+      - "123:123/udp"
+    networks:
+      ITACNET:
+        ipv4_address: 172.20.0.40
+    cap_add:
+      - SYS_NICE
+      - SYS_RESOURCE
+      - SYS_TIME
+
+  # =======================================================
+  # Compartido de archivos Samba
+  # =======================================================
+  samba:
+    image: dperson/samba:latest
+    container_name: itac-samba
+    <<: *restart_policy
+    environment:
+      TZ: ${ITAC_TIMEZONE:-America/Bogota}
+      USERID: 0
+      GROUPID: 0
+    command: >
+      -p
+      -w "ITAC"
+      -s "comun;/shares/comun;yes;no;yes;all"
+      -s "dev;/shares/dev;yes;no;no;dev01,ops01;dev01"
+      -s "ops;/shares/ops;yes;no;no;ops01;ops01"
+      -s "audit;/shares/audit;yes;no;yes;audit01,ops01;ops01"
+      -u "dev01;${SAMBA_PASSWORD:-changeme}"
+      -u "ops01;${SAMBA_PASSWORD:-changeme}"
+      -u "audit01;${SAMBA_PASSWORD:-changeme}"
+    volumes:
+      - /srv/itac/data/shares:/shares
+    ports:
+      - "139:139"
+      - "445:445"
+    networks:
+      ITACNET:
+        ipv4_address: 172.20.0.50
+
+  # =======================================================
+  # Prometheus
+  # =======================================================
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    container_name: itac-prometheus
+    <<: [*restart_policy, *security_opts]
+    user: "65534:65534"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+      - "--web.enable-lifecycle"
+    volumes:
+      - ../monitoring/prometheus:/etc/prometheus:ro
+      - /srv/itac/data/prometheus:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      ITACNET:
+        ipv4_address: 172.20.0.60
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # =======================================================
+  # Grafana
+  # =======================================================
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: itac-grafana
+    <<: [*restart_policy, *security_opts]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-changeme}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - /srv/itac/data/grafana:/var/lib/grafana
+    networks:
+      ITACNET:
+        ipv4_address: 172.20.0.61
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health | grep -q ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # =======================================================
+  # node_exporter
+  # =======================================================
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: itac-node-exporter
+    <<: *restart_policy
+    command:
+      - "--path.rootfs=/host"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|run|var/lib/docker/.+)($$|/)"
+    volumes:
+      - /:/host:ro,rslave
+    pid: host
+    networks:
+      ITACNET:
+        ipv4_address: 172.20.0.62
+
+  # =======================================================
+  # cAdvisor
+  # =======================================================
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.2
+    container_name: itac-cadvisor
+    <<: *restart_policy
+    command:
+      - "--docker_only=true"
+      - "--housekeeping_interval=10s"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    devices:
+      - /dev/kmsg:/dev/kmsg
+    networks:
+      ITACNET:
+        ipv4_address: 172.20.0.63
+
+  # =======================================================
+  # postgres_exporter
+  # =======================================================
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: itac-postgres-exporter
+    <<: [*restart_policy, *security_opts]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${POSTGRES_EXPORTER_USER:-exporter}:${POSTGRES_EXPORTER_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-itac_db}?sslmode=disable"
+    networks:
+      ITACNET:
+        ipv4_address: 172.20.0.64

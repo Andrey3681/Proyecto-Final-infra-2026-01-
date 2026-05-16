@@ -1,0 +1,22 @@
+# Ejemplo de gestión de usuarios Samba.
+# El contenedor `dperson/samba` recibe los usuarios mediante flags `-u user;password`.
+# Para añadir nuevos usuarios:
+#   1) Crearlos primero en el sistema host:
+#        sudo useradd -m -g itac_dev -s /bin/bash dev02
+#        sudo passwd dev02
+#   2) Añadir flag `-u dev02;contraseña` al `command:` del servicio samba en docker-compose.yml.
+#   3) Recrear el contenedor:
+#        sudo docker compose -f docker/docker-compose.yml up -d --no-deps samba
+
+# Compartidos disponibles (ver docker-compose.yml → command):
+#   comun  : invitados (sticky bit en el FS) — todo el mundo lee y escribe
+#   dev    : usuarios itac_dev — escritura restringida a dev01
+#   ops    : usuarios itac_ops — propietario ops01
+#   audit  : solo lectura para audit01 y ops01; escritura solo ops01
+
+# Cliente desde Linux:
+#   smbclient -L //192.168.56.20 -U dev01
+#   smbclient //192.168.56.20/dev -U dev01
+
+# Cliente desde Windows:
+#   \\192.168.56.20\dev

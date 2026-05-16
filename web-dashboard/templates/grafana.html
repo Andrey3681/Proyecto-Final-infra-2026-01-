@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block heading %}Grafana embebido{% endblock %}
+
+{% block content %}
+<p class="muted">
+    Acceso completo a Grafana provisionado con datasource Prometheus y los dashboards
+    de Host, Docker y PostgreSQL. Si se pide login, usa el usuario/clave de
+    <code>.env</code>.
+</p>
+<div class="iframe-wrap">
+    <iframe src="/grafana/" title="Grafana" frameborder="0"
+            sandbox="allow-same-origin allow-scripts allow-popups allow-forms"></iframe>
+</div>
+{% endblock %}
